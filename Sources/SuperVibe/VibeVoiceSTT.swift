@@ -140,6 +140,18 @@ final class VibeVoiceSTT {
     }
 
     private func findScript() -> String? {
+        // App bundle layout created by Makefile.bundle.
+        if let resourceURL = Bundle.main.resourceURL {
+            let bundlePath = resourceURL
+                .appendingPathComponent("SuperVibe_SuperVibe.bundle")
+                .appendingPathComponent("Resources")
+                .appendingPathComponent("vibevoice_server.py")
+                .path
+            if FileManager.default.fileExists(atPath: bundlePath) {
+                return bundlePath
+            }
+        }
+
         // SPM resource bundle
         if let url = Bundle.module.url(forResource: "vibevoice_server", withExtension: "py", subdirectory: "Resources") {
             return url.path

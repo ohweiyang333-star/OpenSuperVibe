@@ -7,6 +7,7 @@ build:
 
 bundle: build
 	@BIN_PATH=$$(swift build -c release --show-bin-path) && \
+	rm -rf $(APP_NAME).app && \
 	mkdir -p $(APP_NAME).app/Contents/MacOS && \
 	mkdir -p $(APP_NAME).app/Contents/Resources && \
 	cp "$$BIN_PATH/$(APP_NAME)" $(APP_NAME).app/Contents/MacOS/ && \
@@ -15,6 +16,7 @@ bundle: build
 		cp -R "$$BIN_PATH/SuperVibe_SuperVibe.bundle" $(APP_NAME).app/Contents/Resources/; \
 	fi && \
 	echo "APPL????" > $(APP_NAME).app/Contents/PkgInfo && \
+	xattr -cr $(APP_NAME).app 2>/dev/null || true && \
 	codesign --force --sign - $(APP_NAME).app && \
 	echo "Built & signed $(APP_NAME).app"
 
