@@ -31,8 +31,8 @@ Switch to translation mode and the overlay turns magenta, showing the original t
 
 | Shortcut | Action |
 |---|---|
-| **Right Option** (press & release) | Start/stop transcription |
-| **Right Option + /** | Start/stop translation (uses the language selected in the menu bar) |
+| **Right Control** (press & release) | Start/stop transcription |
+| **Right Control + /** | Start/stop translation (uses the language selected in the menu bar) |
 | **ESC** | Cancel current session |
 
 - Transcription mode shows **cyan** UI
@@ -104,7 +104,7 @@ open Package.swift
 |---|---|
 | `AppDelegate.swift` | Menu bar UI and status item |
 | `AppState.swift` | Core state machine and local transcription orchestration |
-| `HotkeyManager.swift` | Global hotkey detection (Right Option, ESC) |
+| `HotkeyManager.swift` | Global hotkey detection (Right Control, ESC) |
 | `OverlayPanel.swift` | Floating cyberpunk overlay (SwiftUI + NSPanel) |
 | `AudioRecorder.swift` | Microphone capture, downsampled to 16kHz mono PCM |
 | `VibeVoiceSTT.swift` | Local VibeVoice process management and transcription |

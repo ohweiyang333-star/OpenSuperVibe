@@ -30,7 +30,7 @@ final class HotkeyManager {
         }
 
         // Use CGEventTap to intercept key events globally, so we can suppress
-        // the ÷ character that macOS produces for Option+/
+        // the / key when it is used as the translation shortcut.
         let mask: CGEventMask = (1 << CGEventType.keyDown.rawValue)
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
@@ -48,7 +48,7 @@ final class HotkeyManager {
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
 
-        log("[Hotkey] Listening (Right Option = transcribe, Right Option+/ = translate, ESC = cancel)")
+        log("[Hotkey] Listening (Right Control = transcribe, Right Control+/ = translate, ESC = cancel)")
     }
 
     func stop() {
@@ -71,15 +71,15 @@ final class HotkeyManager {
     deinit { stop() }
 
     private func handleFlags(_ event: NSEvent) {
-        guard event.keyCode == 61 else { return } // Right Option
-        let optionDown = event.modifierFlags.contains(.option)
-        if optionDown && !isKeyDown {
+        guard event.keyCode == 62 else { return } // Right Control
+        let controlDown = event.modifierFlags.contains(.control)
+        if controlDown && !isKeyDown {
             isKeyDown = true
             slashHandled = false
-        } else if !optionDown && isKeyDown {
+        } else if !controlDown && isKeyDown {
             isKeyDown = false
             if !slashHandled {
-                log("[Hotkey] Right Option UP -> toggle record")
+                log("[Hotkey] Right Control UP -> toggle record")
                 onToggleRecord?()
             }
             slashHandled = false
@@ -93,11 +93,11 @@ final class HotkeyManager {
             log("[Hotkey] ESC -> cancel")
             DispatchQueue.main.async { [weak self] in self?.onCancel?() }
             return false // let ESC propagate normally
-        } else if keyCode == 44 && isKeyDown && !slashHandled { // / while Right Option held
+        } else if keyCode == 44 && isKeyDown && !slashHandled { // / while Right Control held
             slashHandled = true
-            log("[Hotkey] Right Option + / -> toggle translate")
+            log("[Hotkey] Right Control + / -> toggle translate")
             DispatchQueue.main.async { [weak self] in self?.onToggleTranslate?() }
-            return true // suppress the ÷ character
+            return true // suppress the shortcut key press
         }
         return false
     }

@@ -73,8 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             cancel.target = self
             menu.addItem(cancel)
         } else {
-            menu.addItem(shortcutMenuItem("Transcribe", shortcut: "Right \u{2325}", action: #selector(toggleRecord)))
-            let translateItem = shortcutMenuItem("Translate", shortcut: "Right \u{2325} /", action: #selector(toggleTranslateRecord))
+            menu.addItem(shortcutMenuItem("Transcribe", shortcut: "Right \u{2303}", action: #selector(toggleRecord)))
+            let translateItem = shortcutMenuItem("Translate", shortcut: "Right \u{2303} /", action: #selector(toggleTranslateRecord))
             if appState.translationLanguage == nil {
                 translateItem.isEnabled = false
             }

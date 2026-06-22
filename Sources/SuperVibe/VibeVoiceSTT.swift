@@ -16,6 +16,7 @@ final class VibeVoiceSTT {
     private var serverStdin: FileHandle?
     private var serverStdout: FileHandle?
     private(set) var ready = false
+    private let lifecycleLock = NSRecursiveLock()
 
     func isAvailable() -> Bool {
         guard let python = findPython() else { return false }
@@ -34,15 +35,41 @@ final class VibeVoiceSTT {
     }
 
     func selectModel(_ model: Model) {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+
         if model.id != currentModel.id {
-            shutdown()
+            shutdownUnlocked()
             currentModel = model
         }
     }
 
     /// Start the persistent Python server (model loaded once).
     func warmup() throws {
-        guard serverProcess == nil else { return }
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+
+        if ready {
+            return
+        }
+
+        if let process = serverProcess, process.isRunning {
+            guard let stdout = serverStdout else {
+                throw VibeVoiceError.failed("VibeVoice server is starting but stdout is unavailable")
+            }
+            log("[VibeVoice] Waiting for existing model load...")
+            if let line = readLine(from: stdout),
+               line.trimmingCharacters(in: .whitespacesAndNewlines) == "READY" {
+                ready = true
+                log("[VibeVoice] Server ready")
+                return
+            }
+            shutdownUnlocked()
+            throw VibeVoiceError.notFound("VibeVoice server failed to start")
+        }
+
+        shutdownUnlocked()
+
         guard let python = findPython() else {
             throw VibeVoiceError.notFound("mlx-audio not found. Run: pipx install mlx-audio")
         }
@@ -58,7 +85,7 @@ final class VibeVoiceSTT {
         let stdoutPipe = Pipe()
         process.standardInput = stdinPipe
         process.standardOutput = stdoutPipe
-        process.standardError = FileHandle(forWritingAtPath: "/dev/stderr") ?? FileHandle.nullDevice
+        process.standardError = logFileHandleForWriting() ?? FileHandle.standardError
 
         try process.run()
         serverProcess = process
@@ -76,9 +103,10 @@ final class VibeVoiceSTT {
     }
 
     func transcribe(wavPath: String) throws -> String {
-        if serverProcess == nil {
-            try warmup()
-        }
+        try warmup()
+
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
 
         guard ready, let stdin = serverStdin, let stdout = serverStdout else {
             throw VibeVoiceError.failed("VibeVoice server not ready")
@@ -106,6 +134,12 @@ final class VibeVoiceSTT {
     }
 
     func shutdown() {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        shutdownUnlocked()
+    }
+
+    private func shutdownUnlocked() {
         serverStdin?.closeFile()
         serverProcess?.terminate()
         serverProcess = nil
@@ -162,6 +196,20 @@ final class VibeVoiceSTT {
             return devPath
         }
         return nil
+    }
+
+    private func logFileHandleForWriting() -> FileHandle? {
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".SuperVibe")
+        let file = dir.appendingPathComponent("supervibe.log")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: file.path) {
+            FileManager.default.createFile(atPath: file.path, contents: nil)
+        }
+        guard let handle = try? FileHandle(forWritingTo: file) else {
+            return nil
+        }
+        _ = try? handle.seekToEnd()
+        return handle
     }
 
     enum VibeVoiceError: LocalizedError {
