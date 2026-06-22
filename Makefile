@@ -1,24 +1,25 @@
 .PHONY: build bundle run clean
 
 APP_NAME = SuperVibe
+APP_BUNDLE = .bundle/$(APP_NAME).app
 
 build:
 	swift build -c release
 
 bundle: build
 	@BIN_PATH=$$(swift build -c release --show-bin-path) && \
-	rm -rf $(APP_NAME).app && \
-	mkdir -p $(APP_NAME).app/Contents/MacOS && \
-	mkdir -p $(APP_NAME).app/Contents/Resources && \
-	cp "$$BIN_PATH/$(APP_NAME)" $(APP_NAME).app/Contents/MacOS/ && \
-	cp Info.plist $(APP_NAME).app/Contents/ && \
+	rm -rf $(APP_BUNDLE) && \
+	mkdir -p $(APP_BUNDLE)/Contents/MacOS && \
+	mkdir -p $(APP_BUNDLE)/Contents/Resources && \
+	cp "$$BIN_PATH/$(APP_NAME)" $(APP_BUNDLE)/Contents/MacOS/ && \
+	cp Info.plist $(APP_BUNDLE)/Contents/ && \
 	if [ -d "$$BIN_PATH/SuperVibe_SuperVibe.bundle" ]; then \
-		cp -R "$$BIN_PATH/SuperVibe_SuperVibe.bundle" $(APP_NAME).app/Contents/Resources/; \
+		cp -R "$$BIN_PATH/SuperVibe_SuperVibe.bundle" $(APP_BUNDLE)/Contents/Resources/; \
 	fi && \
-	echo "APPL????" > $(APP_NAME).app/Contents/PkgInfo && \
-	xattr -cr $(APP_NAME).app 2>/dev/null || true && \
-	codesign --force --sign - $(APP_NAME).app && \
-	echo "Built & signed $(APP_NAME).app"
+	echo "APPL????" > $(APP_BUNDLE)/Contents/PkgInfo && \
+	xattr -cr $(APP_BUNDLE) 2>/dev/null || true && \
+	codesign --force --sign - $(APP_BUNDLE) && \
+	echo "Built & signed $(APP_BUNDLE)"
 
 run: build
 	@BIN_PATH=$$(swift build -c release --show-bin-path) && \
@@ -31,4 +32,4 @@ debug:
 
 clean:
 	swift package clean
-	rm -rf $(APP_NAME).app
+	rm -rf .bundle
