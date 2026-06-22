@@ -3,6 +3,7 @@ import Foundation
 enum LLMProvider: String {
     case claude = "claude"
     case gemini = "gemini"
+    case openai = "openai"
 }
 
 final class LLMService {
@@ -28,20 +29,42 @@ final class LLMService {
         .init(name: "Gemini 2.0 Flash", id: "gemini-2.0-flash"),
     ]
 
+    static let openAIModels: [Model] = [
+        .init(name: "GPT-5.4 mini", id: "gpt-5.4-mini"),
+        .init(name: "GPT-5.4 nano", id: "gpt-5.4-nano"),
+        .init(name: "GPT-5.5", id: "gpt-5.5"),
+    ]
+
     static var availableModels: [Model] { claudeModels }
 
     var provider: LLMProvider = .claude
     var apiKey: String?           // Anthropic API key
     var geminiApiKey: String?     // Google Gemini API key
+    var openAIApiKey: String?     // OpenAI API key
     var selectedModel: Model = claudeModels[0]
     var selectedGeminiModel: Model = geminiModels[0]
+    var selectedOpenAIModel: Model = openAIModels[0]
 
     var currentModel: Model {
-        provider == .claude ? selectedModel : selectedGeminiModel
+        switch provider {
+        case .claude:
+            return selectedModel
+        case .gemini:
+            return selectedGeminiModel
+        case .openai:
+            return selectedOpenAIModel
+        }
     }
 
     var currentModels: [Model] {
-        provider == .claude ? Self.claudeModels : Self.geminiModels
+        switch provider {
+        case .claude:
+            return Self.claudeModels
+        case .gemini:
+            return Self.geminiModels
+        case .openai:
+            return Self.openAIModels
+        }
     }
 
     var isAvailable: Bool {
@@ -51,6 +74,9 @@ final class LLMService {
             return !key.isEmpty
         case .gemini:
             guard let key = geminiApiKey else { return false }
+            return !key.isEmpty
+        case .openai:
+            guard let key = openAIApiKey else { return false }
             return !key.isEmpty
         }
     }
@@ -62,6 +88,9 @@ final class LLMService {
             return key
         case .gemini:
             guard let key = geminiApiKey, !key.isEmpty else { throw LLMError.noAPIKey }
+            return key
+        case .openai:
+            guard let key = openAIApiKey, !key.isEmpty else { throw LLMError.noAPIKey }
             return key
         }
     }
@@ -126,6 +155,8 @@ final class LLMService {
             raw = try await callClaudeAPI(key: key, prompt: prompt)
         case .gemini:
             raw = try await callGeminiAPI(key: key, prompt: prompt)
+        case .openai:
+            raw = try await callOpenAIAPI(key: key, prompt: prompt)
         }
 
         let full = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -220,6 +251,58 @@ final class LLMService {
         }
 
         return resultText
+    }
+
+    private func callOpenAIAPI(key: String, prompt: String) async throws -> String {
+        let url = URL(string: "https://api.openai.com/v1/responses")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+
+        let body: [String: Any] = [
+            "model": selectedOpenAIModel.id,
+            "instructions": Self.systemPrompt,
+            "input": prompt,
+            "max_output_tokens": 1024,
+            "store": false,
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            let errBody = String(data: data, encoding: .utf8) ?? ""
+            throw LLMError.apiError(errBody)
+        }
+
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw LLMError.parseFailed
+        }
+
+        if let outputText = json["output_text"] as? String {
+            return outputText
+        }
+
+        if let output = json["output"] as? [[String: Any]] {
+            let textParts = output.flatMap { item -> [String] in
+                guard let content = item["content"] as? [[String: Any]] else { return [] }
+                return content.compactMap { part in
+                    if let text = part["text"] as? String {
+                        return text
+                    }
+                    if let text = part["output_text"] as? String {
+                        return text
+                    }
+                    return nil
+                }
+            }
+            if !textParts.isEmpty {
+                return textParts.joined(separator: "\n")
+            }
+        }
+
+        throw LLMError.parseFailed
     }
 
     static func looksLikeRefusal(_ response: String) -> Bool {

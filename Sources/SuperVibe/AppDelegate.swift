@@ -147,7 +147,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         geminiProviderItem.state = appState.llmProvider == .gemini ? .on : .off
         providerMenu.addItem(geminiProviderItem)
 
-        let providerLabel = appState.llmProvider == .claude ? "Claude" : "Gemini"
+        let openAIProviderItem = NSMenuItem(title: "OpenAI", action: #selector(selectOpenAIProvider), keyEquivalent: "")
+        openAIProviderItem.target = self
+        openAIProviderItem.state = appState.llmProvider == .openai ? .on : .off
+        providerMenu.addItem(openAIProviderItem)
+
+        let providerLabel: String
+        switch appState.llmProvider {
+        case .claude:
+            providerLabel = "Claude"
+        case .gemini:
+            providerLabel = "Gemini"
+        case .openai:
+            providerLabel = "OpenAI"
+        }
         let providerItem = NSMenuItem(title: "LLM Provider (\(providerLabel))", action: nil, keyEquivalent: "")
         providerItem.submenu = providerMenu
         menu.addItem(providerItem)
@@ -257,15 +270,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildMenu()
     }
 
+    @objc private func selectOpenAIProvider() {
+        appState.llmProvider = .openai
+        log("[SuperVibe] LLM provider: OpenAI")
+        rebuildMenu()
+    }
+
     @objc private func selectLLMModel(_ sender: NSMenuItem) {
         guard let modelId = sender.representedObject as? String else { return }
 
-        if appState.llmProvider == .claude {
+        switch appState.llmProvider {
+        case .claude:
             guard let model = LLMService.claudeModels.first(where: { $0.id == modelId }) else { return }
             appState.llmService.selectedModel = model
-        } else {
+        case .gemini:
             guard let model = LLMService.geminiModels.first(where: { $0.id == modelId }) else { return }
             appState.llmService.selectedGeminiModel = model
+        case .openai:
+            guard let model = LLMService.openAIModels.first(where: { $0.id == modelId }) else { return }
+            appState.llmService.selectedOpenAIModel = model
         }
         appState.saveConfig()
         log("[SuperVibe] LLM model: \(appState.llmService.currentModel.name)")
@@ -278,9 +301,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if appState.llmProvider == .claude {
             alert.messageText = "Claude API Key"
             alert.informativeText = "Enter your Anthropic API key."
-        } else {
+        } else if appState.llmProvider == .gemini {
             alert.messageText = "Gemini API Key"
             alert.informativeText = "Enter your Google Gemini API key."
+        } else {
+            alert.messageText = "OpenAI API Key"
+            alert.informativeText = "Enter your OpenAI API key."
         }
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Cancel")
@@ -302,8 +328,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if appState.llmProvider == .claude {
             textView.string = appState.llmApiKey ?? ""
-        } else {
+        } else if appState.llmProvider == .gemini {
             textView.string = appState.geminiApiKey ?? ""
+        } else {
+            textView.string = appState.openAIApiKey ?? ""
         }
 
         scrollView.documentView = textView
@@ -313,8 +341,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let key = textView.string.trimmingCharacters(in: .whitespacesAndNewlines)
             if appState.llmProvider == .claude {
                 appState.llmApiKey = key.isEmpty ? nil : key
-            } else {
+            } else if appState.llmProvider == .gemini {
                 appState.geminiApiKey = key.isEmpty ? nil : key
+            } else {
+                appState.openAIApiKey = key.isEmpty ? nil : key
             }
             rebuildMenu()
         }

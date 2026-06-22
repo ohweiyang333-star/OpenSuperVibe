@@ -43,6 +43,14 @@ final class AppState: @unchecked Sendable {
         }
     }
 
+    var openAIApiKey: String? {
+        get { llmService.openAIApiKey }
+        set {
+            llmService.openAIApiKey = newValue
+            saveConfig()
+        }
+    }
+
     var llmProvider: LLMProvider {
         get { llmService.provider }
         set {
@@ -427,6 +435,9 @@ final class AppState: @unchecked Sendable {
         if let key = json["gemini_api_key"] as? String, !key.isEmpty {
             llmService.geminiApiKey = key
         }
+        if let key = json["openai_api_key"] as? String, !key.isEmpty {
+            llmService.openAIApiKey = key
+        }
         if let raw = json["llm_provider"] as? String, let p = LLMProvider(rawValue: raw) {
             llmService.provider = p
         }
@@ -440,6 +451,10 @@ final class AppState: @unchecked Sendable {
         if let modelId = json["gemini_model"] as? String,
            let model = LLMService.geminiModels.first(where: { $0.id == modelId }) {
             llmService.selectedGeminiModel = model
+        }
+        if let modelId = json["openai_model"] as? String,
+           let model = LLMService.openAIModels.first(where: { $0.id == modelId }) {
+            llmService.selectedOpenAIModel = model
         }
     }
 
@@ -474,10 +489,17 @@ final class AppState: @unchecked Sendable {
             config.removeValue(forKey: "gemini_api_key")
         }
 
+        if let key = llmService.openAIApiKey, !key.isEmpty {
+            config["openai_api_key"] = key
+        } else {
+            config.removeValue(forKey: "openai_api_key")
+        }
+
         config["llm_provider"] = llmService.provider.rawValue
         config["polish_enabled"] = polishEnabled
         config["llm_model"] = llmService.selectedModel.id
         config["gemini_model"] = llmService.selectedGeminiModel.id
+        config["openai_model"] = llmService.selectedOpenAIModel.id
 
         if let data = try? JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: Self.configFile)

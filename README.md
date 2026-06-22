@@ -58,7 +58,7 @@ Click the waveform icon in the menu bar to:
 - VibeVoice via `mlx-audio`
 - Microphone permission
 - Accessibility permission (for global hotkeys)
-- Optional Anthropic or Gemini API key for polishing and translation
+- Optional Anthropic, Gemini, or OpenAI API key for polishing and translation
 
 ## Installation
 
@@ -83,7 +83,7 @@ Verify the dependency is visible:
 
 The first transcription loads a VibeVoice model and may download model weights. The default model is `mlx-community/VibeVoice-ASR-4bit` (~5GB). The menu also offers `mlx-community/VibeVoice-ASR-bf16` (~18GB) for higher quality.
 
-Optional polishing and translation use either Anthropic or Gemini. Choose the provider and enter your API key from the menu bar app after launch.
+Optional polishing and translation can use Anthropic, Gemini, or OpenAI. Choose the provider and enter your API key from the menu bar app after launch. The OpenAI provider uses the Responses API.
 
 ## Build & Run
 
